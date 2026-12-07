@@ -341,7 +341,8 @@ requestAnimationFrame(loop);
 })();
 }
 function getMic() {
-if (stream) return Promise.resolve(stream);
+if (stream && stream.getAudioTracks().some(function (t) { return t.readyState === 'live'; })) return Promise.resolve(stream);
+stream = null;
 if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
 return Promise.reject(new Error('unsupported'));
 }
@@ -377,7 +378,8 @@ if (!analyser) { micOk = true; $('next').disabled = false; $('micmsg').textConte
 // ---------- speaking ----------
 var rec = null, chunks = [], tmr = null, t0 = 0, sp = null, phase = 'idle', tries = {}, blob = null, mime = '';
 function pickMime() {
-var c = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac', 'audio/ogg;codecs=opus'];
+var apple = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) && !/Chrome|CriOS|Android/.test(navigator.userAgent);
+var c = apple ? ['audio/mp4', 'audio/aac', 'audio/webm;codecs=opus', 'audio/webm'] : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
 for (var i = 0; i < c.length; i++) if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(c[i])) return c[i];
 return '';
 }
@@ -404,9 +406,10 @@ if (actx && actx.state === 'suspended') actx.resume();
 mime = pickMime(); chunks = [];
 try { rec = mime ? new MediaRecorder(s, { mimeType: mime }) : new MediaRecorder(s); } catch (e) { rec = new MediaRecorder(s); }
 mime = rec.mimeType || mime || 'audio/webm';
-rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
-rec.onstop = afterRec;
-rec.start(1000);
+var fin = false; var finish = function () { if (fin) return; fin = true; afterRec(); };
+rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); if (rec.state === 'inactive') setTimeout(finish, 50); };
+rec.onstop = function () { setTimeout(finish, 400); };
+rec.start();
 phase = 'rec'; t0 = Date.now();
 $('sp-state').className = 'state live'; $('sp-state').innerHTML = '<span class="dot"></span>Recording';
 $('sp-main').textContent = 'Stop – I have finished'; $('sp-main').disabled = false;
@@ -428,6 +431,17 @@ if (rec && rec.state !== 'inactive') rec.stop();
 function afterRec() {
 var dur = (Date.now() - t0) / 1000;
 blob = new Blob(chunks, { type: mime });
+if (blob.size < 2000) {
+phase = 'prep'; blob = null;
+$('sp-state').className = 'state'; $('sp-state').textContent = 'The recording did not work';
+$('sp-timer').textContent = fmt(sp.max);
+$('sp-main').disabled = false; $('sp-main').textContent = 'Record again';
+$('sp-note').textContent = 'Sorry, your phone did not save the recording. Please tap Record again and speak again.';
+$('sp-redo').style.display = 'none';
+try { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+stream = null;
+return;
+}
 phase = 'review';
 $('sp-state').className = 'state'; $('sp-state').textContent = 'Recorded ' + fmt(dur);
 $('sp-timer').textContent = '✓';
