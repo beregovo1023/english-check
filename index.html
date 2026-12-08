@@ -92,7 +92,8 @@ textarea:focus{border-color:var(--btn);box-shadow:0 0 0 3px rgba(25,137,160,.18)
 <div class="box">
 <h3>Before you start</h3>
 <ul>
-<li>Find a <strong>quiet place</strong>. Turn the sound on.</li>
+<li>Find a <strong>quiet place</strong>. Turn the sound on and the volume up.</li>
+<li>Please <strong>do not use earphones or AirPods</strong>. Use your phone's own speaker and microphone.</li>
 <li>Do the check <strong>on your own</strong>, without help.</li>
 <li>Have your <strong>mobile phone</strong> with you. We will text you a code to start.</li>
 <li>Your phone will ask to use the <strong>microphone</strong>. Please tap <strong>Allow</strong>.</li>
@@ -130,6 +131,7 @@ textarea:focus{border-color:var(--btn);box-shadow:0 0 0 3px rgba(25,137,160,.18)
 <div class="step" id="s-listening">
 <h2>Part 2: Listening</h2>
 <p class="muted">You will hear a phone message from a coordinator. You can play it <strong>two times</strong>. Then answer the questions.</p>
+<p class="muted">Turn your volume up. The message plays through your phone&#39;s speaker.</p>
 <div class="play"><button class="btn" id="playbtn" type="button">▶ Play message</button><span class="muted" id="playsmsg">2 plays left</span></div>
 <p class="muted" id="ttswarn" style="display:none"></p>
 <div id="lq"></div>
@@ -338,6 +340,7 @@ $('playbtn').onclick = function () {
 if (plays >= 2) return;
 var btn = $('playbtn');
 var finish = function () { btn.textContent = '▶ Play message'; playsLeft(); };
+releaseMic();
 plays++; btn.disabled = true; btn.textContent = 'Playing…';
 post({ action: 'event', ev: 'listen_play', n: plays }).catch(function () {});
 if (D.listenUrl) {
@@ -357,12 +360,20 @@ function startMeter() {
 if (!analyser) return;
 var buf = new Uint8Array(analyser.fftSize);
 (function loop() {
+if (!analyser) return;
 analyser.getByteTimeDomainData(buf);
 var m = 0; for (var i = 0; i < buf.length; i++) { var v = Math.abs(buf[i] - 128); if (v > m) m = v; }
 var pct = Math.min(100, Math.round(m / 64 * 100));
 if (levelCb) levelCb(pct);
 requestAnimationFrame(loop);
 })();
+}
+// iPhone: while the microphone is open, sound plays through the earpiece (very quietly) or earphones only.
+// So the microphone is closed after the test and during listening, and opened again for each recording.
+function releaseMic() {
+try { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+try { if (actx && actx.close) actx.close(); } catch (e) {}
+stream = null; actx = null; analyser = null;
 }
 function getMic() {
 if (stream && stream.getAudioTracks().some(function (t) { return t.readyState === 'live'; })) return Promise.resolve(stream);
@@ -535,7 +546,7 @@ if (!S) { show(1); return; }
 doStart();
 return;
 }
-if (s === 'mic') { show(firstOpen()); return; }
+if (s === 'mic') { releaseMic(); show(firstOpen()); return; }
 if (s === 'reading' || s === 'listening') {
 var list = s === 'reading' ? RQ : LQ;
 var a = collect(list);
