@@ -86,7 +86,7 @@ textarea:focus{border-color:var(--btn);box-shadow:0 0 0 3px rgba(25,137,160,.18)
 <li><strong>Read</strong> a care plan and answer 6 questions.</li>
 <li><strong>Listen</strong> to a phone message and answer 5 questions.</li>
 <li><strong>Speak</strong>: answer 5 questions out loud. Your phone records your voice.</li>
-<li><strong>Write</strong> a short shift note.</li>
+<li><strong>Write</strong> a short shift note. Type it yourself – no copy-paste or voice typing.</li>
 </ul>
 </div>
 <div class="box">
@@ -94,11 +94,24 @@ textarea:focus{border-color:var(--btn);box-shadow:0 0 0 3px rgba(25,137,160,.18)
 <ul>
 <li>Find a <strong>quiet place</strong>. Turn the sound on.</li>
 <li>Do the check <strong>on your own</strong>, without help.</li>
+<li>Have your <strong>mobile phone</strong> with you. We will text you a code to start.</li>
 <li>Your phone will ask to use the <strong>microphone</strong>. Please tap <strong>Allow</strong>.</li>
 <li>If you stop, you can open the same link again and continue.</li>
 </ul>
 </div>
 <label class="consent"><input type="checkbox" id="consent"> <span>I agree that The Good Companion records my voice and saves my answers to check my English for this job. The answers are scored with the help of computer tools. Recordings are deleted after 90 days.</span></label>
+</div>
+<div class="step" id="s-verify">
+<h2>Confirm it's you</h2>
+<p class="lead" id="v-lead">We will send a 6-digit code by text message to your mobile.</p>
+<button class="btn" id="v-send" type="button">Text me the code</button>
+<div id="v-enter" style="display:none;margin-top:16px">
+<label class="ql" for="v-code">Type the code from the text message</label>
+<input id="v-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" style="font:inherit;font-size:26px;letter-spacing:8px;width:100%;max-width:240px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;color:#2c3345;text-align:center">
+<p style="margin-top:14px"><button class="btn" id="v-ok" type="button">Confirm</button></p>
+<p class="muted">No text? Wait a minute, then <button type="button" id="v-again" class="btn ghost" style="padding:6px 12px;font-size:14px">send a new code</button></p>
+</div>
+<div class="warn" id="v-warn" style="display:none;margin-top:14px"></div>
 </div>
 <div class="step" id="s-mic">
 <h2>Check your microphone</h2>
@@ -111,18 +124,7 @@ textarea:focus{border-color:var(--btn);box-shadow:0 0 0 3px rgba(25,137,160,.18)
 <div class="step" id="s-reading">
 <h2>Part 1: Reading</h2>
 <p class="muted">Read the care plan. Then answer the questions. You can read the plan again at any time.</p>
-<div class="box">
-<h3>Care plan – Mrs Margaret Hill, 84</h3>
-<p><strong>Visits:</strong> Monday to Friday, 8:00 – 10:00 am.</p>
-<p>Margaret lives alone with her cat, Toby. She has mild dementia and arthritis in both hands.</p>
-<p><strong>Morning routine:</strong> Help Margaret shower (she likes the water warm, not hot) and get dressed. She can choose her own clothes. Give her two options so she does not feel rushed.</p>
-<p><strong>Medication:</strong> Margaret takes her tablets from a blister pack at breakfast. Prompt her to take them and check that she swallows them. Do not take the tablets out of the pack for her. Record this in the shift notes.</p>
-<p><strong>Breakfast:</strong> Porridge with brown sugar, or toast with marmalade. She must not have grapefruit, because it reacts with her heart medication.</p>
-<p><strong>Mobility:</strong> Margaret uses a walking frame inside the house. Make sure the frame is within reach before you leave.</p>
-<p><strong>Risks:</strong> Margaret has fallen twice this year, both times at night when she was going to the bathroom.</p>
-<p>If Margaret seems more confused than usual, call the coordinator before you leave.</p>
-<p>Her daughter, Sarah, phones most mornings. Margaret is happy for you to tell Sarah about her day.</p>
-</div>
+<div class="box" id="plan"></div>
 <div id="rq"></div>
 </div>
 <div class="step" id="s-listening">
@@ -148,19 +150,14 @@ textarea:focus{border-color:var(--btn);box-shadow:0 0 0 3px rgba(25,137,160,.18)
 </div>
 <div class="step" id="s-writing">
 <h2>Part 4: Writing</h2>
-<div class="prompt">You have just finished your morning visit with Margaret. Write the <strong>shift note</strong> for the office. Write <strong>40 to 120 words</strong>, in full sentences.</div>
+<div class="prompt" id="w-intro"></div>
 <div class="box">
 <h3>What happened today</h3>
-<ul>
-<li>Shower done. She chose her blue dress.</li>
-<li>Ate about half of her porridge.</li>
-<li>Took her tablets from the blister pack at 8:30.</li>
-<li>Her left knee is sore. She says it started yesterday.</li>
-<li>Walking frame left next to her chair.</li>
-<li>Her daughter Sarah phoned at 9:15.</li>
-</ul>
+<ul id="w-facts"></ul>
 </div>
-<textarea id="writing" placeholder="Write your shift note here…" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+<div class="warn" id="w-rule">Please <strong>type</strong> your note with the keyboard. Copy and paste, and voice typing (the microphone on your keyboard), are switched off for this part.</div>
+<div class="warn" id="w-warn" style="display:none"></div>
+<textarea id="writing" placeholder="Type your shift note here…" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" inputmode="text"></textarea>
 <div class="wc" id="wc">0 words</div>
 </div>
 <div class="step" id="s-done">
@@ -194,49 +191,27 @@ var $ = function (id) { return document.getElementById(id); };
 var done = D.done || {};
 var mcq = D.mcq || {};
 var hidden = 0, pastes = 0, activeSec = 0, lastTick = Date.now();
-// ---------- questions (answer key is kept on the server) ----------
-var RQ = [
-['r1', 'What should you do with Margaret\'s tablets?', ['Take the tablets out of the pack and give them to her', 'Remind her to take them from the pack, and check that she swallows them', 'Leave them next to her breakfast', 'Wait for Sarah to give them to her']],
-['r2', 'Why must Margaret not eat grapefruit?', ['She does not like it', 'It is bad for her arthritis', 'It reacts with her heart medication', 'It is too sour with porridge']],
-['r3', 'Which sentence is true?', ['Margaret has never fallen', 'Margaret fell in the shower this year', 'Margaret falls every week', 'Margaret fell twice this year, at night, going to the bathroom']],
-['r4', 'Today Margaret seems more confused than usual. What should you do?', ['Nothing – she has dementia', 'Call the coordinator before you leave', 'Write it in the notes next week', 'Ask Toby\'s vet']],
-['r5', '"Make sure the frame is within reach" means:', ['Put the frame away in the cupboard', 'Clean the frame before you leave', 'Leave the frame close enough for her to hold', 'Take the frame with you']],
-['r6', 'Why should you give Margaret two clothing options?', ['So she does not feel rushed and can choose for herself', 'To save time', 'Because she only has two outfits', 'Because Sarah asked for it']]
-];
-var LQ = [
-['l1', 'What time does the shift start now?', ['1:00 pm', '2:30 pm', '3:00 pm', '5:30 pm']],
-['l2', 'Why was Tom in hospital?', ['A heart problem', 'A fall in the garden', 'A hip operation', 'An allergy']],
-['l3', 'How will you get into the house?', ['With the key from the key safe', 'The door will be open', 'Priya will meet you there', 'Helen will let you in']],
-['l4', 'What should you help Tom do once during the visit?', ['His exercises from the physio', 'Lift some boxes', 'Take his penicillin', 'Go for a long walk']],
-['l5', 'What does Priya ask you to do?', ['Call Helen', 'Send her a text to confirm', 'Email the physio', 'Nothing']]
-];
-var LISTEN = "Hi, it's Priya from The Good Companion. I'm calling about your shift tomorrow with Mr Tom Walker. " +
-"Please note the time has changed. It now starts at two thirty in the afternoon, not one o'clock, and it finishes at five thirty. " +
-"Tom has just come home from hospital after a hip operation, so he mustn't bend down or lift anything heavy. " +
-"The physio left some exercises on the kitchen bench. Please help him do them once during the visit. " +
-"His wife, Helen, will let you in, because the key safe isn't working at the moment. " +
-"Oh, and Tom is allergic to penicillin. That's written in the red folder. " +
-"Can you send me a text to confirm? Thanks so much. Bye.";
-var SPEAK = [
-{ id: 's1', title: 'Speaking 1 of 5: About you', prep: 20, max: 75, min: 15,
-help: 'Speak for about one minute.',
-prompt: '<strong>Tell us about yourself.</strong> What care or support work have you done before? Why do you like this kind of work?' },
-{ id: 's2', title: 'Speaking 2 of 5: Read out loud', prep: 20, max: 60, min: 8, read: true,
-help: 'Read the text below out loud, clearly and at a normal speed.',
-prompt: 'Read this out loud, as if you are talking to a client.',
-text: "Good morning, Mrs Hill. My name is Alex, and I'm your carer today. Before we start, I'd like to check how you slept last night. When you're ready, we'll have a warm shower, and then I'll help you choose something comfortable to wear. After breakfast, please remember to take your tablets with a full glass of water." },
-{ id: 's3', title: 'Speaking 3 of 5: Phone call with family', prep: 30, max: 90, min: 15,
-help: 'Speak for about one minute. Talk to Sarah as if she is on the phone.',
-prompt: 'You have just finished your visit with Margaret. Her daughter <strong>Sarah</strong> phones you. Tell Sarah how her mum\'s morning went.<ul style="margin:8px 0 0;padding-left:20px"><li>Margaret ate only half of her breakfast.</li><li>She said her left knee was sore.</li><li>She took her tablets at 8:30.</li><li>She was happy and talked about her cat.</li></ul>' },
-{ id: 's4', title: 'Speaking 4 of 5: A problem on shift', prep: 30, max: 90, min: 15,
-help: 'Speak for about one minute.',
-prompt: 'You arrive for your shift. <strong>Mr Walker is sitting on the floor next to his bed.</strong> He says he slipped. Tell us, step by step, what you would do and what you would say to him.' },
-{ id: 's5', title: 'Speaking 5 of 5: A difficult moment', prep: 20, max: 75, min: 10,
-help: 'Speak to Margaret as if she is in front of you.',
-prompt: 'Margaret does not want a shower today. She is upset and says, <em>"Leave me alone!"</em> What do you say to her?' }
-];
+// ---------- questions: this candidate's question set (answer key stays on the server) ----------
+var C = D.content || {};
+var RQ = (C.reading || {}).q || [];
+var LQ = (C.listening || {}).q || [];
+var LISTEN = (C.listening || {}).script || '';
+var SPEAK = C.speak || [];
+var S = '';
+try { S = localStorage.getItem('ec_s_' + D.t) || ''; } catch (e) {}
+if (!D.verified) { S = ''; try { localStorage.removeItem('ec_s_' + D.t); } catch (e) {} }
+function seeded(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return function () { h += 0x6D2B79F5; var t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+(function () {
+var R = C.reading || {}, h = '<h3>' + (R.title || '') + '</h3>';
+(R.paras || []).forEach(function (p) { h += '<p>' + p + '</p>'; });
+$('plan').innerHTML = h;
+var W = C.writing || {};
+$('w-intro').innerHTML = W.intro || '';
+$('w-facts').innerHTML = (W.facts || []).map(function (f) { return '<li>' + f + '</li>'; }).join('');
+})();
 // ---------- steps ----------
-var STEPS = ['welcome', 'mic', 'reading', 'listening', 's1', 's2', 's3', 's4', 's5', 'writing'];
+var STEPS = ['welcome', 'verify', 'mic', 'reading', 'listening', 's1', 's2', 's3', 's4', 's5', 'writing'];
+var FIRST = 3; // first test step
 var cur = 0;
 function stepEl(s) { return /^s\d$/.test(s) ? $('s-speak') : $('s-' + s); }
 function show(i) {
@@ -245,16 +220,17 @@ var s = STEPS[i];
 var all = document.querySelectorAll('.step');
 for (var k = 0; k < all.length; k++) all[k].classList.remove('on');
 stepEl(s).classList.add('on');
-var inTest = i >= 2;
+var inTest = i >= FIRST;
 $('topbar').style.display = $('bar').style.display = inTest ? '' : 'none';
 var names = { reading: 'Reading', listening: 'Listening', writing: 'Writing' };
 $('secname').textContent = names[s] || (/^s\d$/.test(s) ? 'Speaking' : '');
-$('secstep').textContent = inTest ? 'Step ' + (i - 1) + ' of ' + (STEPS.length - 2) : '';
-$('barfill').style.width = Math.round(((i - 2) / (STEPS.length - 2)) * 100) + '%';
+$('secstep').textContent = inTest ? 'Step ' + (i - FIRST + 1) + ' of ' + (STEPS.length - FIRST) : '';
+$('barfill').style.width = Math.round(((i - FIRST) / (STEPS.length - FIRST)) * 100) + '%';
 $('back').style.display = 'none';
 $('next').style.display = '';
 note('');
-if (s === 'welcome') { $('next').textContent = 'Start'; }
+if (s === 'welcome') { $('next').textContent = 'Start'; $('next').disabled = false; }
+else if (s === 'verify') { $('next').style.display = 'none'; setupVerify(); }
 else if (s === 'mic') { $('next').textContent = 'Next'; $('next').disabled = !micOk; }
 else if (s === 'reading' || s === 'listening') { $('next').textContent = 'Next'; $('next').disabled = false; }
 else if (/^s\d$/.test(s)) { setupSpeak(s); }
@@ -265,23 +241,71 @@ function note(t, bad) { $('note').textContent = t || ''; $('note').className = '
 // ---------- network ----------
 function post(body, tries) {
 tries = tries || 3;
-body.t = D.t;
+body.t = D.t; body.s = S;
 body.sec = activeSec; body.hidden = hidden; body.pastes = pastes;
 return fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-.then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.ok) throw new Error(j.reason || ('HTTP ' + r.status)); return j; }); })
+.then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.ok) { var e = new Error(j.reason || ('HTTP ' + r.status)); e.reason = j.reason || ''; e.data = j; throw e; } return j; }); })
 .catch(function (e) {
-if (tries > 1 && !/closed|expired|bad/.test(String(e.message))) return new Promise(function (res) { setTimeout(res, 1500); }).then(function () { return post(body, tries - 1); });
+if (e.reason === 'verify') { goVerify(); throw e; }
+if (tries > 1 && !e.reason) return new Promise(function (res) { setTimeout(res, 1500); }).then(function () { return post(body, tries - 1); });
 throw e;
 });
+}
+// ---------- confirm it's you (SMS code) ----------
+var resume = null, lastSend = 0;
+function goVerify() { S = ''; try { localStorage.removeItem('ec_s_' + D.t); } catch (e) {} resume = cur > 1 ? cur : null; show(1); }
+function vWarn(t) { $('v-warn').style.display = t ? '' : 'none'; $('v-warn').textContent = t || ''; }
+function setupVerify() {
+$('v-lead').innerHTML = D.has_phone ? 'To make sure it is you doing the check, we will send a 6-digit code by text message to your mobile ending in <strong>' + (D.phone_hint || '') + '</strong>.' : 'We do not have a mobile number for you. Please contact The Good Companion.';
+$('v-send').style.display = D.has_phone ? '' : 'none';
+vWarn('');
+}
+function sendCode() {
+if (Date.now() - lastSend < 30000) { vWarn('Please wait a moment before asking for a new code.'); return; }
+$('v-send').disabled = true; $('v-again').disabled = true; vWarn('');
+post({ action: 'otp_send' }, 1).then(function () {
+lastSend = Date.now();
+$('v-send').style.display = 'none'; $('v-enter').style.display = '';
+$('v-code').value = ''; $('v-code').focus();
+note('Code sent. It can take up to a minute to arrive.');
+}).catch(function (e) {
+var m = { wait: 'Please wait 30 seconds before asking for a new code.', too_many: 'Too many codes have been sent. Please contact The Good Companion.', no_phone: 'We do not have a mobile number for you. Please contact The Good Companion.' };
+vWarn(m[e.reason] || 'We could not send the code. Check your internet and try again.');
+}).then(function () { $('v-send').disabled = false; $('v-again').disabled = false; });
+}
+$('v-send').onclick = sendCode;
+$('v-again').onclick = sendCode;
+$('v-code').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 6); if (this.value.length === 6) $('v-ok').click(); });
+$('v-ok').onclick = function () {
+var code = $('v-code').value.replace(/\D/g, '');
+if (code.length !== 6) { vWarn('Please type the 6 numbers from the text message.'); return; }
+$('v-ok').disabled = true; vWarn('');
+post({ action: 'otp_verify', code: code }, 1).then(function (j) {
+S = j.s || ''; try { localStorage.setItem('ec_s_' + D.t, S); } catch (e) {}
+$('v-ok').disabled = false;
+if (resume) { var r = resume; resume = null; show(r); return; }
+doStart();
+}).catch(function (e) {
+$('v-ok').disabled = false;
+var m = { wrong_code: 'That code is not right. Please check the text message and try again.', code_expired: 'That code has expired. Tap "send a new code".', locked: 'Too many wrong codes. Tap "send a new code".', no_code: 'Please tap "send a new code".' };
+vWarn(m[e.reason] || 'We could not check the code. Check your internet and try again.');
+});
+};
+function doStart() {
+$('next').disabled = true;
+post({ action: 'start', device: navigator.userAgent.slice(0, 200) }).then(function () { $('next').disabled = false; show(2); })
+.catch(function (e) { $('next').disabled = false; if (e.reason === 'verify') return; show(0); note(/expired|closed/.test(e.reason) ? 'This link has expired. Please contact The Good Companion.' : 'We could not connect. Check your internet and try again.', true); });
 }
 // ---------- MCQ ----------
 function drawQs(list, host) {
 var h = '';
 list.forEach(function (q, n) {
 h += '<div class="q" id="q-' + q[0] + '"><span class="ql">' + (n + 1) + '. ' + q[1] + '</span>';
-q[2].forEach(function (o, j) {
+var rnd = seeded(D.t + q[0]), order = [0, 1, 2, 3];
+for (var i = 3; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)), tmp = order[i]; order[i] = order[j]; order[j] = tmp; }
+order.forEach(function (j) {
 var v = 'abcd'[j];
-h += '<label class="opt"><input type="radio" name="' + q[0] + '" value="' + v + '"' + (mcq[q[0]] === v ? ' checked' : '') + '> <span>' + o + '</span></label>';
+h += '<label class="opt"><input type="radio" name="' + q[0] + '" value="' + v + '"' + (mcq[q[0]] === v ? ' checked' : '') + '> <span>' + q[2][j] + '</span></label>';
 });
 h += '</div>';
 });
@@ -419,7 +443,7 @@ var el = (Date.now() - t0) / 1000;
 $('sp-timer').textContent = fmt(sp.max - el);
 if (el >= sp.max) stopRec();
 }, 250);
-}).catch(function (e) { show(1); micError(e); });
+}).catch(function (e) { show(2); micError(e); });
 }
 function stopRec() {
 var el = (Date.now() - t0) / 1000;
@@ -471,24 +495,44 @@ else if (phase === 'rec') stopRec();
 else if (phase === 'review') sendRec();
 };
 $('sp-redo').onclick = function () { tries[sp.id] = (tries[sp.id] || 0) + 1; $('sp-redo').style.display = 'none'; startRec(); };
-// ---------- writing ----------
+// ---------- writing: typed only (no paste, no voice typing) ----------
 var wEl = $('writing');
 wEl.value = D.writing || '';
+var wm = { keys: 0, typed: 0, untyped: 0, blocked: 0, reverted: 0 }, lastKey = 0, prevVal = wEl.value, lastGood = wEl.value, run = 0, warnT = null;
 function words() { var w = wEl.value.trim().split(/\s+/).filter(Boolean).length; $('wc').textContent = w + ' words'; return w; }
-wEl.addEventListener('input', words); words();
-wEl.addEventListener('paste', function () { pastes++; });
+function wWarn(t) { $('w-warn').style.display = ''; $('w-warn').textContent = t; clearTimeout(warnT); warnT = setTimeout(function () { $('w-warn').style.display = 'none'; }, 8000); }
+var NOTYPE = 'Please type your note with the keyboard. Voice typing and pasting are switched off for this part, so that text was removed.';
+wEl.addEventListener('keydown', function () { lastKey = Date.now(); wm.keys++; });
+wEl.addEventListener('beforeinput', function (e) {
+var it = e.inputType || '';
+if (/^insertFrom(Paste|Drop|YankPaste|PasteAsQuotation)$/.test(it) || it === 'insertFromDictation') { e.preventDefault(); wm.blocked++; pastes++; wWarn(NOTYPE); }
+});
+wEl.addEventListener('paste', function (e) { e.preventDefault(); });
+wEl.addEventListener('drop', function (e) { e.preventDefault(); });
+wEl.addEventListener('input', function () {
+var v = wEl.value, d = v.length - prevVal.length, recent = Date.now() - lastKey < 1200 && d <= 25;
+if (d > 0) {
+if (recent) { wm.typed += d; run = 0; lastGood = v; }
+else {
+run += d; wm.untyped += d;
+if (run > 20) { wm.untyped -= run; wm.reverted += run; wm.blocked++; run = 0; wEl.value = lastGood; v = lastGood; wWarn(NOTYPE); }
+}
+} else if (run === 0 || recent) { lastGood = v; run = 0; }
+prevVal = v; words();
+});
+words();
+function writingMetrics() { var t = wm.typed + wm.untyped; return { typed_pct: t ? Math.round(wm.typed / t * 100) : null, keys: wm.keys, blocked: wm.blocked, reverted_chars: wm.reverted }; }
 // ---------- flow ----------
 function firstOpen() {
-for (var i = 2; i < STEPS.length; i++) if (!done[STEPS[i]]) return i;
+for (var i = FIRST; i < STEPS.length; i++) if (!done[STEPS[i]]) return i;
 return STEPS.length - 1;
 }
 function next() {
 var s = STEPS[cur];
 if (s === 'welcome') {
 if (!$('consent').checked) { note('Please tick the box to agree before you start.', true); return; }
-$('next').disabled = true;
-post({ action: 'start', device: navigator.userAgent.slice(0, 200) }).then(function () { $('next').disabled = false; show(1); })
-.catch(function (e) { $('next').disabled = false; note(/expired|closed/.test(e.message) ? 'This link has expired. Please contact The Good Companion.' : 'We could not connect. Check your internet and try again.', true); });
+if (!S) { show(1); return; }
+doStart();
 return;
 }
 if (s === 'mic') { show(firstOpen()); return; }
@@ -507,7 +551,7 @@ if (s === 'writing') {
 var n = words();
 if (n < 25) { note('Please write a little more (at least 40 words).', true); return; }
 $('next').disabled = true; note('Sending…');
-post({ action: 'finish', writing: wEl.value.slice(0, 3000) }).then(function () {
+post({ action: 'finish', writing: wEl.value.slice(0, 3000), wm: writingMetrics() }).then(function () {
 try { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
 $('actions').style.display = 'none'; note('');
 $('topbar').style.display = $('bar').style.display = 'none';
@@ -518,7 +562,7 @@ $('s-done').classList.add('on'); window.scrollTo(0, 0);
 }
 $('next').onclick = next;
 // ---------- activity ----------
-document.addEventListener('visibilitychange', function () { if (document.hidden && cur >= 2) hidden++; });
+document.addEventListener('visibilitychange', function () { if (document.hidden && cur >= FIRST) hidden++; });
 setInterval(function () { var n = Date.now(); if (!document.hidden && n - lastTick < 5000) activeSec++; lastTick = n; }, 1000);
 // ---------- start ----------
 if (D.closed) {
@@ -536,7 +580,8 @@ show(0);
 (function () {
 var m = location.search.match(/[?&]t=([a-f0-9]{20,64})/i);
 if (!m) { D = { closed: { h: 'Link not found', p: 'Please open the link from your text message, or contact The Good Companion.' } }; boot(); return; }
-fetch('https://hasharon.app.n8n.cloud/webhook/tgc-english-check?format=json&t=' + m[1])
+var s0 = ''; try { s0 = localStorage.getItem('ec_s_' + m[1]) || ''; } catch (e) {}
+fetch('https://hasharon.app.n8n.cloud/webhook/tgc-english-check?format=json&t=' + m[1] + (s0 ? '&s=' + s0 : ''))
 .then(function (r) { return r.json(); })
 .then(function (d) { D = d || {}; boot(); })
 .catch(function () { D = { closed: { h: 'Could not load the check', p: 'Please check your internet connection and open the link again.' } }; boot(); });
